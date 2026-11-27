@@ -29,7 +29,7 @@ enum Param
     // Front panel
     kInput = 0, kBalance, kBypass,
     // Panel state
-    kMemory, kInfinite, kAddOn,
+    kMemory, kInfinite, kAddOn, kStereo,
     // Memory: mode and Room Simulate
     kMode, kRoomSim,
     // Reverb mode
@@ -117,17 +117,19 @@ struct ParamInfo
 const char* const kOnOff[2]     = { "OFF", "ON" };
 const char* const kBypNames[2]  = { "In", "Bypass" };
 const char* const kModeNames[3] = { "REVERB", "NON LNR", "DELAY" };
+const char* const kStereoNames[2] = { "MONO", "STEREO" };
 
 enum { kRevTimeSteps = 189, kNlTimeSteps = 198 };
 
 const ParamInfo kInfo[kNumParams] = {
     // vst        label            taper     lo     hi      unit     dec step   def    choices
     { "Input",    "INPUT",         tLin,     -24,   12,     udB,     1,  0.5,   0,     0 },
-    { "Balance",  "BALANCE",       tLin,     0,     10,     uKnob,   1,  0.1,   5,     0 },
+    { "Balance",  "BALANCE",       tLin,     0,     10,     uKnob,   1,  0.1,   10,    0 },
     { "Bypass",   "BYPASS",        tChoice,  0,     1,      uChoice, 0,  1,     0,     kBypNames },
     { "Memory",   "MEMORY NO",     tLin,     1,     99,     uNum,    0,  1,     1,     0 },
     { "Infinit",  "INFINITE",      tChoice,  0,     1,      uChoice, 0,  1,     0,     kOnOff },
     { "AddOn",    "ADD ON",        tChoice,  0,     1,      uChoice, 0,  1,     0,     kOnOff },
+    { "Stereo",   "MONO/STEREO",   tChoice,  0,     1,      uChoice, 0,  1,     1,     kStereoNames },
 
     { "Mode",     "MODE",          tChoice,  0,     2,      uChoice, 0,  1,     0,     kModeNames },
     { "RoomSim",  "ROOM SIM",      tChoice,  0,     1,      uChoice, 0,  1,     0,     kOnOff },

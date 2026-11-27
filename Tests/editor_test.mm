@@ -120,8 +120,10 @@ static int mem (AEffect* e) { return memoryNumber (e->getParameter (e, kMemory))
 #define B_WRITE    220, 342
 #define B_INFINITE 336, 342
 #define B_BYPASS   1012, 286
-#define B_ADDON    314, 447
-#define READOUT    721, 447
+#define B_ADDON    302, 447
+#define B_MONO     406, 447
+#define B_STEREO   486, 447
+#define READOUT    800, 447
 #define DRAWER     142, 447
 static CGFloat rockX (int k) { return 466.0 + 88.0 * k; }
 static const CGFloat kRockUp = 282.0, kRockDown = 350.0;     // the halves' outer edges
@@ -365,6 +367,27 @@ int main (int argc, char** argv)
         renderPNG (panel, dir + "/panel_bypassed.png");
         click (win, panel, B_BYPASS);
         check (e->getParameter (e, kBypass) < 0.5f, "and out again");
+    }
+
+    std::printf ("\nMONO / STEREO\n");
+    {
+        check (isOn (e->getParameter (e, kStereo)), "powers on in STEREO (true stereo)");
+        click (win, panel, B_MONO);
+        check (! isOn (e->getParameter (e, kStereo)), "MONO: true mono");
+        pump (0.05);
+        renderPNG (panel, dir + "/panel_mono.png");
+        const int n = 22050;
+        std::vector<float> a (n), b (n, 0.0f), oa (n), ob (n);
+        for (int i = 0; i < n; ++i) a[i] = (float) (0.3 * std::sin (0.031 * i));
+        float* in[2] = { &a[0], &b[0] };
+        float* out[2] = { &oa[0], &ob[0] };
+        e->processReplacing (e, in, out, n);
+        e->processReplacing (e, in, out, n);
+        bool same = true;
+        for (int i = 0; i < n; ++i) if (oa[i] != ob[i]) same = false;
+        check (same, "MONO: both outputs the same, even with the input on the left only");
+        click (win, panel, B_STEREO);
+        check (isOn (e->getParameter (e, kStereo)), "STEREO again");
     }
 
     std::printf ("\nPARAMETERS drawer\n");

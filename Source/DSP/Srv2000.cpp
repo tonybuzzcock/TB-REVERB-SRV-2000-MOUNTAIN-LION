@@ -18,7 +18,8 @@ namespace
     const double kDroopHz    = 7000.0;      // the D/A's sample-and-hold droop, about -2.4 dB at 10 kHz
     const double kDroopDb    = -3.2;
     const double kOutHpHz    = 20.0;        // coupling capacitors (response from 30 Hz, p.1)
-    const double kNominalDb  = 14.0;        // full scale = nominal + 14 dB (-6 dBm max in at -20 dBm, p.10)
+    const double kNominalDb  = 14.0;
+    const double kStereoCross = 0.6;      // STEREO: each input's reverb on the far side (CH B), relative        // full scale = nominal + 14 dB (-6 dBm max in at -20 dBm, p.10)
 
     // --- Reverb (behavioural; User Manual p.13-24) -----------------------------------
     const double kRoomBase   = 0.55;        // FDN mean delay = side / 343 m/s x this
@@ -61,13 +62,26 @@ namespace
     }
 }
 
-Srv2000::Srv2000()
-    : fs (44100.0), fsI (internalRate()), ratio (0.5), dirty (true), blockCount (0),
-      mode (0), sel (kH37), roomSim (false), baseSec (0.08),
-      swapPending (false), fade (1.0), fadeStep (0.01), acc (0.0), peak (0.0), peakRel (0.999),
-      lateGain (kLateGain), plateGain (1.0), pdSamples (0.0), erN (4),
-      nlShownGate (-1), nlShownPre (-1), nlShownTime (-99)
+Srv2000::Srv2000() : voice (0), twin (0)
 {
+    init();
+    twin = new Srv2000 (1);
+}
+
+Srv2000::Srv2000 (int voiceIndex) : voice (voiceIndex), twin (0)
+{
+    init();
+}
+
+Srv2000::~Srv2000() { delete twin; }
+
+void Srv2000::init()
+{
+    fs = 44100.0; fsI = internalRate(); ratio = 0.5; dirty = true; blockCount = 0;
+    mode = 0; sel = kH37; roomSim = false; baseSec = 0.08;
+    swapPending = false; fade = 1.0; fadeStep = 0.01; acc = 0.0; peak = 0.0; peakRel = 0.999;
+    lateGain = kLateGain; plateGain = 1.0; pdSamples = 0.0; erN = 4;
+    nlShownGate = -1; nlShownPre = -1; nlShownTime = -99;
     for (int i = 0; i < kNumParams; ++i) tgt[i] = prm[i] = defaultNorm (i);
     for (int i = 0; i < kLines; ++i) { len[i] = 100; g0[i] = 0.0; damp[i] = 0.0; lp[i] = 0.0; inSign[i] = outA[i] = outB[i] = 0.0; }
     for (int k = 0; k < kMaxEr; ++k) { erTapA[k] = erTapB[k] = 1; erGainA[k] = erGainB[k] = 0.0; }
@@ -110,12 +124,16 @@ void Srv2000::prepare (double sampleRate)
     preS.setTime (0.05, fsI); gateS.setTime (0.05, fsI); nlPreS.setTime (0.05, fsI);
     dlyS.setTime (0.08, fsI); inGate.setTime (0.02, fsI); outS.setTime (0.01, fsI);
     fadeStep = 1.0 / (0.006 * fsI);
+    stS.setTime (0.02, fs);
 
+    if (twin) twin->prepare (fs);
     reset();
 }
 
 void Srv2000::reset()
 {
+    if (twin) twin->reset();
+    stS.snap (isOn (tgt[kStereo]) ? 1.0 : 0.0);
     for (int i = 0; i < kNumParams; ++i) prm[i] = tgt[i];
     mode = modeIndex (prm[kMode]);
     sel = revSelIndex (prm[kRevSel]);
@@ -143,6 +161,7 @@ void Srv2000::setParam (int index, float value)
     if (! (value == value)) return;
     tgt[index] = (float) clamp01 (value);
     dirty = true;
+    if (twin) twin->setParam (index, value);
 }
 
 //==============================================================================
@@ -173,12 +192,14 @@ void Srv2000::configure()
     else                   baseSec = roomSide (sel) / 343.0 * kRoomBase;
 
     // Feedback delay network: 16 lines spread over a 3:1 range (plates 2.3:1)
-    unsigned seed = 2000u + (unsigned) sel * 7919u;
+    unsigned seed = 2000u + (unsigned) sel * 7919u + (unsigned) voice * 104729u;
     const double lo = isPlate (sel) ? 0.6 : 0.5, hi = isPlate (sel) ? 1.4 : 1.5;
     for (int i = 0; i < kLines; ++i)
     {
         const double r = lo * std::pow (hi / lo, i / (double) (kLines - 1));
-        int n = (int) std::floor (baseSec * r * fsI + 0.5);
+        // the second unit's lines are a little different, so the two reverbs don't share modes
+        const double j = voice ? 1.0 + 0.037 * std::sin (1.7 * i + 0.4) : 1.0;
+        int n = (int) std::floor (baseSec * r * j * fsI + 0.5);
         if (n < 3 + i) n = 3 + i;
         n |= 1;
         for (int j = 0; j < i; ++j) if (len[j] == n) n += 2;
@@ -282,7 +303,7 @@ void Srv2000::setEarly()
     const double gAtk = 0.1 + 0.9 * v.a / 9.0;
     for (int side = 0; side < 2; ++side)
     {
-        unsigned seed = 77u + (unsigned) sel * 131u + (unsigned) side * 50021u;
+        unsigned seed = 77u + (unsigned) sel * 131u + (unsigned) side * 50021u + (unsigned) voice * 7777u;
         double sum = 0.0;
         int* tap = side ? erTapB : erTapA;
         double* gain = side ? erGainB : erGainA;
@@ -312,7 +333,7 @@ void Srv2000::setNlTaps()
     nlShownGate = G; nlShownPre = pd; nlShownTime = T;
     for (int side = 0; side < 2; ++side)
     {
-        unsigned seed = 4500u + (unsigned) side * 9973u;
+        unsigned seed = 4500u + (unsigned) side * 9973u + (unsigned) voice * 31337u;
         int* tap = side ? nlTapB : nlTapA;
         double* gain = side ? nlGainB : nlGainA;
         double sum = 0.0;
@@ -456,41 +477,58 @@ void Srv2000::tickInternal (double x, double& a, double& b)
 }
 
 //==============================================================================
+void Srv2000::wetSample (double x, double& wa, double& wb)
+{
+    // LPF1, pre-emphasis, then the A/D samples at the unit's clock
+    hin.write (preEmph.tick (lpfIn.tick (x)));
+    acc += ratio;
+    while (acc >= 1.0)
+    {
+        acc -= 1.0;
+        const double xs = quant16 (hin.read (1.0 + acc / ratio));
+        double a, b;
+        tickInternal (xs, a, b);
+        oA.write (a); oB.write (b);
+    }
+    // D/A: back to the host rate, S/H droop, de-emphasis, LPF2 / LPF3, coupling
+    wa = hpA.hp (lpfA.tick (deEmA.tick (droopA.tick (oA.read (2.0 - acc)))));
+    wb = hpB.hp (lpfB.tick (deEmB.tick (droopB.tick (oB.read (2.0 - acc)))));
+}
+
 void Srv2000::process (const float* inL, const float* inR, float* outL, float* outR, int numSamples)
 {
     double dirT, revT;
     const double inT = inputGain (toReal (kInput, tgt[kInput]));
     balanceGains (toReal (kBalance, tgt[kBalance]), dirT, revT);
+    const double stT = isOn (tgt[kStereo]) ? 1.0 : 0.0;
+    // STEREO: each input's reverb mostly on its own side, some on the other
+    const double cross = mode == kModeDelay ? 0.0 : kStereoCross;
+    const double norm = 1.0 / std::sqrt (1.0 + cross * cross);
     for (int n = 0; n < numSamples; ++n)
     {
         const double gi = gIn.tick (inT);
         const double l = inL[n] * gi, r = inR[n] * gi;
-        const double mono = 0.5 * (l + r);
+        const double m = 0.5 * (l + r);
+        const double st = stS.tick (stT);
 
-        // LPF1, pre-emphasis, then the A/D samples at the unit's clock
-        hin.write (preEmph.tick (lpfIn.tick (mono)));
-        acc += ratio;
-        while (acc >= 1.0)
-        {
-            acc -= 1.0;
-            const double xs = quant16 (hin.read (1.0 + acc / ratio));
-            double a, b;
-            tickInternal (xs, a, b);
-            oA.write (a); oB.write (b);
-        }
-        // D/A: back to the host rate, S/H droop, de-emphasis, LPF2 / LPF3, coupling
-        double wa = oA.read (2.0 - acc), wb = oB.read (2.0 - acc);
-        wa = hpA.hp (lpfA.tick (deEmA.tick (droopA.tick (wa))));
-        wb = hpB.hp (lpfB.tick (deEmB.tick (droopB.tick (wb))));
+        // MONO: the sum into one unit; STEREO: left into this unit, right into the twin
+        const double xl = m + st * (l - m);
+        double aL, bL, aR = 0.0, bR = 0.0;
+        wetSample (xl, aL, bL);
+        if (twin) twin->wetSample (r, aR, bR);
+        const double sl = (aL + cross * aR) * norm, sr = (bR + cross * bL) * norm;
+        const double wl = aL + st * (sl - aL), wr = aL + st * (sr - aL);
+        const double dl = m + st * (l - m), dr = m + st * (r - m);
 
         const double gd = gDir.tick (dirT), gr = gRev.tick (revT);
-        outL[n] = (float) (l * gd + wa * gr);
-        outR[n] = (float) (r * gd + wb * gr);
+        outL[n] = (float) (dl * gd + wl * gr);
+        outR[n] = (float) (dr * gd + wr * gr);
 
         // Level LEDs: the higher of the attenuated input and the reverb output
-        double pk = std::fabs (mono);
-        if (std::fabs (wa) > pk) pk = std::fabs (wa);
-        if (std::fabs (wb) > pk) pk = std::fabs (wb);
+        double pk = std::fabs (l) > std::fabs (r) ? std::fabs (l) : std::fabs (r);
+        if (st < 0.5) pk = std::fabs (m);
+        if (std::fabs (wl) > pk) pk = std::fabs (wl);
+        if (std::fabs (wr) > pk) pk = std::fabs (wr);
         peak = pk > peak ? pk : peak * peakRel;
     }
 }

@@ -7,14 +7,22 @@
 // Signal path (Service Notes p.5-8, block diagram p.11):
 //
 //   INPUT (attenuator) -+-> direct ----------------------------------- x BALANCE (dir) --+
-//                       |                                                                 +-> OUT A / B
-//                       +-> L+R -> LPF1 (10.25 kHz) -> pre-emphasis -> 16-bit A/D        |
+//                       |                                                                 +-> OUT L / R
+//                       +-> input -> LPF1 (10.25 kHz) -> pre-emphasis -> 16-bit A/D       |
 //                             @ 24.88 kHz (40.2 us): 3-band EQ -> reverb / non-linear /   |
 //                             delay -> CH A, CH B -> x OUTPUT LEVEL -> 16-bit D/A ->      |
 //                             S/H (de-emphasis) -> LPF2 / LPF3 (10.25 kHz) ---- x BALANCE (rev)
 //
-// The direct sound is never digitised. The plugin keeps it stereo (each side to its own
-// output); the reverb input is the sum of both sides, as the unit's single input.
+// The direct sound is never digitised.
+//
+// MONO / STEREO (a plugin switch):
+//  - MONO ("true mono"): one unit, as the hardware: left + right summed into its single
+//    input, its OUTPUT A (MONO) to both sides, the direct sound summed too.
+//  - STEREO ("true stereo"): two units, one per side, each with its own reverb patterns.
+//    The left input's reverb comes out mostly left (its CH A) with some on the right (its
+//    CH B), and the right input's the other way round, so the image is kept and a centred
+//    source gets a wide stereo reverb. The direct sound stays stereo. In DELAY mode each
+//    side keeps its own echoes.
 // Every value the documents don't fix is a named estimate in Srv2000.cpp, listed in the
 // README.
 //
@@ -34,6 +42,7 @@ class Srv2000
 {
 public:
     Srv2000();
+    ~Srv2000();
 
     void prepare (double sampleRate);
     void reset();
@@ -59,6 +68,14 @@ public:
     double hostFilterMagnitude (double f) const;      // LPF1 x LPF2 x droop, at the host rate
 
 private:
+    explicit Srv2000 (int voiceIndex);              // the second unit for STEREO
+    Srv2000 (const Srv2000&);
+    Srv2000& operator= (const Srv2000&);
+
+    void init();
+    // One host sample of the converter path and the unit's DSP: input -> wet CH A, CH B
+    void wetSample (double x, double& wa, double& wb);
+
     enum { kLines = 16, kDiff = 4, kMaxEr = 40, kNlTaps = 128, kNlDiff = 3, kBlock = 32 };
 
     // One sample of the unit's DSP at the internal rate
@@ -77,6 +94,10 @@ private:
 
     double rp (int p) const { return toReal (p, prm[p]); }
     int    ip (int p) const { return toIndex (p, prm[p]); }
+
+    int voice;                      // 0, or 1 for the right-hand unit in STEREO
+    Srv2000* twin;
+    Smooth stS;                     // MONO 0 .. STEREO 1, crossfaded
 
     double fs, fsI, ratio;
     float  tgt[kNumParams];

@@ -12,7 +12,9 @@
 // Bottom row: REVERB / NON LINEAR / DELAY, EQUALIZER, FURTHER, ROOM SIMULATE, WRITE,
 //             INFINITE; Shift Buttons 1-6; BYPASS and POWER.
 // Strip:      PARAMETERS drops a drawer over the face with a knob for every parameter;
-//             ADD ON (with INFINITE, a rear-panel footswitch on the unit); the memory's name.
+//             ADD ON (with INFINITE, a rear-panel footswitch on the unit); MONO / STEREO
+//             (true mono: one unit, as the hardware; true stereo: one unit per side), lit
+//             on the engaged side; the memory's name.
 //
 // The rockers work as on the unit: press the top half to step up, the bottom half to
 // step down; hold to repeat; pressed near the middle they run fast (the article's "two
@@ -56,7 +58,7 @@ const CGFloat kLegendY = 184.0, kWinNumY = 108.0;
 
 // Bottom row: buttons
 const CGFloat kBtnW = 104.0, kBtnH = 40.0;
-enum Btn { kBtnMode = 0, kBtnEq, kBtnFurther, kBtnRoomSim, kBtnWrite, kBtnInfinite, kBtnBypass, kBtnAddOn, kNumBtns };
+enum Btn { kBtnMode = 0, kBtnEq, kBtnFurther, kBtnRoomSim, kBtnWrite, kBtnInfinite, kBtnBypass, kBtnAddOn, kBtnMono, kBtnStereo, kNumBtns };
 const NSRect kBtnRects[kNumBtns] = {
     { {  52.0, 266.0 }, { kBtnW, kBtnH } },     // REVERB / NON LNR / DELAY
     { { 168.0, 266.0 }, { kBtnW, kBtnH } },     // EQUALIZER
@@ -65,11 +67,13 @@ const NSRect kBtnRects[kNumBtns] = {
     { { 168.0, 322.0 }, { kBtnW, kBtnH } },     // WRITE
     { { 284.0, 322.0 }, { kBtnW, kBtnH } },     // INFINITE
     { { 966.0, 266.0 }, { 92.0, kBtnH } },      // BYPASS
-    { { 262.0, (CGFloat) kFaceHeight + 25.0 }, { kBtnW, kBtnH } },   // ADD ON (strip)
+    { { 258.0, (CGFloat) kFaceHeight + 25.0 }, { 88.0, kBtnH } },    // ADD ON (strip)
+    { { 366.0, (CGFloat) kFaceHeight + 25.0 }, { 80.0, kBtnH } },    // MONO (strip)
+    { { 446.0, (CGFloat) kFaceHeight + 25.0 }, { 80.0, kBtnH } },    // STEREO (strip)
 };
-const char* const kBtnLine1[kNumBtns] = { "REVERB /", "EQUALIZER", "FURTHER", "ROOM", "WRITE", "INFINITE", "BYPASS", "ADD ON" };
-const char* const kBtnLine2[kNumBtns] = { "NON LNR / DELAY", "", "LEVEL", "SIMULATE", "", "", "", "" };
-const bool kBtnHasLamp[kNumBtns] = { false, false, false, true, true, true, true, true };
+const char* const kBtnLine1[kNumBtns] = { "REVERB /", "EQUALIZER", "FURTHER", "ROOM", "WRITE", "INFINITE", "BYPASS", "ADD ON", "MONO", "STEREO" };
+const char* const kBtnLine2[kNumBtns] = { "NON LNR / DELAY", "", "LEVEL", "SIMULATE", "", "", "", "", "", "" };
+const bool kBtnHasLamp[kNumBtns] = { false, false, false, true, true, true, true, true, false, false };
 const NSRect kPowerRect = { { 976.0, 322.0 }, { 72.0, 40.0 } };
 
 // Rockers (Shift Buttons 1-6)
@@ -78,7 +82,7 @@ const char* const kRockNames[6] = { "MEMORY NO", "PRE DELAY", "REV TIME", "HF DA
 
 // Strip and drawer
 const NSRect  kDrawerBtn = { { 44.0, (CGFloat) kFaceHeight + 22.0 }, { 196.0, 46.0 } };
-const NSRect  kReadout   = { { 388.0, (CGFloat) kFaceHeight + 18.0 }, { 666.0, 54.0 } };
+const NSRect  kReadout   = { { 546.0, (CGFloat) kFaceHeight + 18.0 }, { 508.0, 54.0 } };
 const NSRect  kDrawerRect = { { kEarW, 0.0 }, { (CGFloat) kEditorWidth - 2.0 * kEarW, (CGFloat) kFaceHeight } };
 const CGFloat kSmallR = 15.0;
 const double  kDropSeconds = 0.35;
@@ -91,7 +95,7 @@ const DrawerItem kDrawerItems[] = {
     { kRD, 0, 8 }, { kAtkGain, 0, 9 }, { kAtkTime, 0, 10 }, { kED, 0, 11 }, { kErLvl, 0, 12 },
     { kNlPreDly, 1, 0 }, { kNlTime, 1, 1 }, { kGate, 1, 2 }, { kNlOut, 1, 3 },
     { kDlyFb, 1, 4.5 }, { kDlyTime, 1, 5.5 }, { kDlyOut, 1, 6.5 },
-    { kInfinite, 1, 8 }, { kAddOn, 1, 9 },
+    { kInfinite, 1, 8 }, { kAddOn, 1, 9 }, { kStereo, 1, 10.5 },
     { kRHiQ, 2, 0 }, { kRHiF, 2, 1 }, { kRHiG, 2, 2 }, { kRMidQ, 2, 3.5 }, { kRMidF, 2, 4.5 }, { kRMidG, 2, 5.5 }, { kRLowF, 2, 7 }, { kRLowG, 2, 8 },
     { kNHiQ, 3, 0 }, { kNHiF, 3, 1 }, { kNHiG, 3, 2 }, { kNMidQ, 3, 3.5 }, { kNMidF, 3, 4.5 }, { kNMidG, 3, 5.5 }, { kNLowF, 3, 7 }, { kNLowG, 3, 8 },
 };
@@ -99,7 +103,7 @@ const int kNumDrawerItems = (int) (sizeof (kDrawerItems) / sizeof (kDrawerItems[
 struct DrawerTitle { const char* text; int row; double col; };
 const DrawerTitle kDrawerTitles[] = {
     { "MEMORY", 0, 0 }, { "REVERB", 0, 2.5 }, { "FURTHER LEVEL", 0, 8 },
-    { "NON LINEAR", 1, 0 }, { "DELAY", 1, 4.5 }, { "INFINITE", 1, 8 },
+    { "NON LINEAR", 1, 0 }, { "DELAY", 1, 4.5 }, { "INFINITE", 1, 8 }, { "INPUT", 1, 10.5 },
     { "EQ  (REVERB)   HI", 2, 0 }, { "MID", 2, 3.5 }, { "LOW", 2, 7 },
     { "EQ  (NON LINEAR / DELAY)   HI", 3, 0 }, { "MID", 3, 3.5 }, { "LOW", 3, 7 },
 };
@@ -848,6 +852,19 @@ Cells toCells (const char* s, int n)
     for (int b = 0; b < kNumBtns; ++b)
     {
         const NSRect r = kBtnRects[b];
+        if (b == kBtnMono || b == kBtnStereo)
+        {
+            // a two-way switch, lit on the engaged side
+            const bool on = (b == kBtnStereo) == isOn (shown[kStereo]);
+            [self drawPlainButton: r pressed: on];
+            if (on)
+            {
+                NSBezierPath* glow = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect (NSOffsetRect (r, 0.0, 1.5), 3.0, 3.0) xRadius: 2.0 yRadius: 2.0];
+                glowFill (glow, rgba (96, 255, 214, 0.22), 8.0);
+            }
+            drawText (kBtnLine1[b], boldFont (11.0), on ? vfdOn() : dimInk(), NSMidX (r), NSMidY (r) + (on ? 1.5 : 0.0), 1.0);
+            continue;
+        }
         [self drawPlainButton: r pressed: pressedBtn == b];
         const CGFloat dy = pressedBtn == b ? 1.5 : 0.0;
         if (kBtnLine2[b][0])
@@ -939,7 +956,7 @@ Cells toCells (const char* s, int n)
         host->memoryName (n, nm, sizeof (nm));
         std::snprintf (text, sizeof (text), "%02d  %s%s", n, nm, host->memoryEdited() ? "  *" : "");
     }
-    NSDictionary* at = textAttrs (monoFont (22.0), vfdOn(), 1.0);
+    NSDictionary* at = textAttrs (monoFont (20.0), vfdOn(), 0.5);
     NSString* s = [NSString stringWithUTF8String: text];
     if (s)
     {
@@ -1158,7 +1175,7 @@ Cells toCells (const char* s, int n)
     if (! host) return;
     flash[0] = 0;
     const int mode = [self mode];
-    if (b != kBtnWrite && b != kBtnBypass) writeArmed = false;
+    if (b != kBtnWrite && b != kBtnBypass && b != kBtnMono && b != kBtnStereo) writeArmed = false;
     switch (b)
     {
         case kBtnMode:
@@ -1211,6 +1228,11 @@ Cells toCells (const char* s, int n)
             host->guiBeginEdit (kAddOn);
             [self setParam: kAddOn value: isOn (shown[kAddOn]) ? 0.0f : 1.0f];
             host->guiEndEdit (kAddOn);
+            break;
+        case kBtnMono: case kBtnStereo:
+            host->guiBeginEdit (kStereo);
+            [self setParam: kStereo value: b == kBtnStereo ? 1.0f : 0.0f];
+            host->guiEndEdit (kStereo);
             break;
         case kBtnBypass:
             host->guiBeginEdit (kBypass);
@@ -1345,7 +1367,8 @@ Cells toCells (const char* s, int n)
     introTicks = 0;
 
     if (NSPointInRect (p, kDrawerBtn)) { [self toggleDrawer]; return; }
-    if (NSPointInRect (p, NSInsetRect (kBtnRects[kBtnAddOn], -2.0, -2.0))) { pressedBtn = kBtnAddOn; [self pressButton: kBtnAddOn]; return; }
+    for (int b = kBtnAddOn; b <= kBtnStereo; ++b)
+        if (NSPointInRect (p, kBtnRects[b])) { pressedBtn = b; [self pressButton: b]; return; }
     if (NSPointInRect (p, kReadout))
     {
         const int n = [self memoryNum];

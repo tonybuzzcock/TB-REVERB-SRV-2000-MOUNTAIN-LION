@@ -22,7 +22,7 @@ TB electronic logo is where the maker's badge was.
 | Control | What it does |
 |---|---|
 | INPUT | -24 to +12 dB, unity at 0 dB (both the direct sound and the reverb, as the unit) |
-| BALANCE | direct / reverb (a rear-panel knob on the unit): centre = both full, fully DIR = no reverb, fully REV = reverb only (for a send) |
+| BALANCE | direct / reverb (a rear-panel knob on the unit): centre = both full, fully DIR = no reverb, fully REV = reverb only. Powers on fully REV (the mix on full) |
 | LEVEL LEDs | +6 (red), +3 (yellow), 0, -3, -10, -20, -30: the higher of the input and the reverb output. 0 dBFS reads +14, so +6 lights 8 dB under full scale |
 | Display | six windows with their legends; the lamps show REVERB / NON LNR / DELAY, EQ and FURTHER (flashing while those displays are up). A dot at the lower right of window 1 means the settings differ from the stored memory. Opening the panel shows "** SRV 2000 **" for a moment |
 | REVERB / NON LNR / DELAY | the mode. DELAY is the unit's hidden test program (Service Notes p.9) made a third mode |
@@ -36,7 +36,18 @@ TB electronic logo is where the maker's badge was.
 
 Strip: **PARAMETERS** drops a drawer over the face with a knob for every parameter (both
 EQs, all three modes); **ADD ON** (with INFINITE, the input is added on to the held
-reverb, as the unit's Effect On/Off jack 1); the readout shows the memory number and name.
+reverb, as the unit's Effect On/Off jack 1); **MONO / STEREO**, lit on the engaged side;
+the readout shows the memory number and name.
+
+**MONO / STEREO** (a plugin switch; it isn't stored in memories):
+- **MONO, true mono**: one unit, wired as the hardware: left + right summed into its
+  single input, its OUTPUT A (MONO) on both sides, the direct sound summed too. Left and
+  right outputs are identical.
+- **STEREO, true stereo** (the power-on setting): two units, one per side, each with its
+  own reverb patterns. A left source's reverb comes out mostly on the left (that unit's
+  CH A) with some on the right (its CH B, 4.4 dB lower), and the other way round, so the
+  image is kept; a centred source gets a wide stereo reverb at the same level as MONO. The
+  direct sound stays stereo. In DELAY mode each side keeps its own echoes.
 Click the readout on a user memory to rename it; Esc keeps the old name.
 
 Every parameter is automatable and saved with the session, so reopening a session brings
@@ -57,8 +68,8 @@ the plugin back exactly as it was left.
 ## The model
 
 ```
-INPUT -+-> direct (stereo, never digitised) ------------------------------- x BALANCE --+
-       +-> L+R -> LPF1 10.25 kHz -> pre-emphasis -> 16-bit A/D at 24.88 kHz              +-> A / B
+INPUT -+-> direct (never digitised) --------------------------------------- x BALANCE --+
+       +-> input -> LPF1 10.25 kHz -> pre-emphasis -> 16-bit A/D at 24.88 kHz              +-> A / B
               -> 3-band EQ -> reverb | non-linear | delay -> CH A, CH B -> x OUTPUT
               -> 16-bit D/A -> S/H -> de-emphasis -> LPF2 / LPF3 10.25 kHz ------- x BALANCE
 ```
@@ -70,7 +81,8 @@ From the Service Notes:
 - **Pre-emphasis** x1.77 at 1 kHz, x3.66 at 10 kHz (a 603 Hz zero and 2260 Hz pole), undone
   after the D/A: bright input clips the converter sooner, as on the unit.
 - **16-bit** converters; the D/A's sample-and-hold droop (-2.4 dB at 10 kHz).
-- Two reverb outputs, CH A and CH B, from one input.
+- Two reverb outputs, CH A and CH B, from one input (STEREO runs a second unit for the
+  right side).
 - The **BALANCE** pot is a dual-gang balance type (each side full over its own half).
 - Changing the Reverb Selection or mode mutes the reverb for an instant, as the manual says.
 
@@ -105,6 +117,8 @@ The reverb (from the manual's descriptions):
 - Levels: the later reverb's level falls by half as many dB as a fixed input would rise
   for reverb times over 2 s; plate B +2.6 dB; plates +3 dB above 3.5 kHz.
 - Non-linear: 128 taps per side over the gate, after three short diffusers.
+- STEREO: the far side gets 0.6 (-4.4 dB) of each unit's other output; the second unit's
+  delay lines are up to 3.7% different and its patterns its own.
 - Room Simulate: halls PRE DELAY = side (ms), REV TIME = 0.085 x side; rooms 0.9 x side,
   0.3 + 0.05 x side; HF DAMP 0.53 / 0.60; Further Level as the factory memories use for
   each kind of room (halls 5 1 8 3 30, large rooms 7 6 2 6 40, small rooms 7 7 2 7 40,
@@ -132,4 +146,4 @@ PatchWork.
 - GitHub Actions builds on `macos-15-intel`, loads the bundle, opens the panel offscreen and
   drives its controls, and publishes the screenshots to the `gui-preview` branch.
 
-Plain C++98 DSP, no allocation while processing, no latency.
+Plain C++98 DSP, no allocation while processing, no latency. About 1-2% of one core.

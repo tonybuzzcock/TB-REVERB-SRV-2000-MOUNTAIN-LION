@@ -493,6 +493,57 @@ int main (int argc, char** argv)
         check (std::fabs (m.u->meterDb() - 14.0) < 0.5, "LEVEL LEDs: 0 dBFS = +14 dB over nominal, so +6 lights 8 dB under full scale");
     }
 
+    std::printf ("\nMONO / STEREO\n");
+    {
+        // Input on the left only
+        Buf in = noise (fs, 3.0, 1.0, 0.2), z (in.size(), 0.0f);
+        for (int st = 0; st < 2; ++st)
+        {
+            Rig rig (fs, 3);
+            rig.set (kStereo, st);
+            rig.u->reset(); rig.pending = false;
+            Buf l (in.size()), r (in.size());
+            for (size_t p = 0; p < in.size(); p += 256)
+            {
+                const int n = (int) std::min ((size_t) 256, in.size() - p);
+                rig.u->process (&in[p], &z[p], &l[p], &r[p], n);
+            }
+            const double el = rms (l, fs, 1.1, 2.5), er = rms (r, fs, 1.1, 2.5);
+            double d = 0.0; for (size_t i = 0; i < l.size(); ++i) d = fmaxd (d, std::fabs (l[i] - r[i]));
+            if (st == 0)
+            {
+                std::printf ("  MONO, left input only: reverb L %.1f dB, R %.1f dB\n", db (el), db (er));
+                check (d == 0.0, "MONO (true mono): both outputs identical, the unit's OUTPUT A");
+            }
+            else
+            {
+                std::printf ("  STEREO, left input only: reverb L %.1f dB, R %.1f dB\n", db (el), db (er));
+                check (el > er * 1.4 && er > el * 0.3, "STEREO (true stereo): a left source's reverb leans left, with some on the right");
+            }
+        }
+        // A centred source in STEREO: a wide reverb, as loud as MONO
+        Rig a (fs, 3), b (fs, 3);
+        a.set (kStereo, 0); b.set (kStereo, 1);
+        Buf l1, r1, l2, r2, c = noise (fs, 3.0, 1.0, 0.2, 5);
+        a.run (c, l1, r1); b.run (c, l2, r2);
+        double x = 0, xa = 0, xb = 0;
+        for (size_t i = (size_t) (1.1 * fs); i < l2.size(); ++i) { x += l2[i] * r2[i]; xa += l2[i] * l2[i]; xb += r2[i] * r2[i]; }
+        std::printf ("  centred source: MONO %.1f dB, STEREO %.1f dB, L/R correlation %.2f\n", db (rms (l1, fs, 1.1, 2.5)), db (rms (l2, fs, 1.1, 2.5)), x / std::sqrt (xa * xb));
+        check (std::fabs (db (rms (l2, fs, 1.1, 2.5)) - db (rms (l1, fs, 1.1, 2.5))) < 3.0, "STEREO and MONO about equally loud");
+        check (std::fabs (x / std::sqrt (xa * xb)) < 0.5, "STEREO: a centred source gets a wide reverb");
+        // DELAY mode in STEREO: each side its own echoes
+        Rig d (fs, 1);
+        d.set (kStereo, 1); d.set (kMode, kModeDelay); d.set (kDlyFb, 0);
+        d.u->reset(); d.pending = false;
+        Buf ll (in.size()), rr (in.size());
+        for (size_t p = 0; p < in.size(); p += 256)
+        {
+            const int n = (int) std::min ((size_t) 256, in.size() - p);
+            d.u->process (&in[p], &z[p], &ll[p], &rr[p], n);
+        }
+        check (rms (rr, fs, 0.5, 1.2) < 1e-6 && rms (ll, fs, 0.5, 1.2) > 0.05, "STEREO DELAY: a left source's echoes stay left");
+    }
+
     std::printf ("\nMode and selection changes\n");
     {
         Rig rig (fs, 1);

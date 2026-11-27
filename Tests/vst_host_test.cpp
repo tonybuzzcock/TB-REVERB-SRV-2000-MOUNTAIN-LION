@@ -149,6 +149,7 @@ int main (int argc, char** argv)
         for (int i = 0; i < kNumParams; ++i) v[i] = defaultNorm (i);
         factoryValues (0, v);
         v[kMemory] = memoryValue (1);
+        v[kBalance] = 0.5f;                     // as the parameter checks above left it
         for (int i = 0; i < kNumParams; ++i) ref->setParam (i, v[i]);
         ref->prepare (sr);
         std::vector<float> rl (l.size()), rr (l.size());
