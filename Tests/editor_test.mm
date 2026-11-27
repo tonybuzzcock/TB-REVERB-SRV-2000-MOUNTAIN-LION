@@ -165,7 +165,7 @@ int main (int argc, char** argv)
     check (NSEqualSizes ([panel frame].size, NSMakeSize (kEditorWidth, kEditorHeight)), "panel has the declared size");
     NSData* pngIntro = renderPNG (panel, dir + "/panel_power_on.png");
     check ([pngIntro length] > 10000, "panel renders (power-on message)");
-    [(id) panel skipIntro];
+    [(id) panel performSelector: @selector (skipIntro)];
     renderPNG (panel, dir + "/panel_default.png");
 
     std::printf ("\nKnobs\n");
@@ -373,10 +373,10 @@ int main (int argc, char** argv)
         pump (0.6);
         renderPNG (panel, dir + "/panel_drawer.png");
         const float p0 = e->getParameter (e, kPreDly);
-        drag (win, panel, 255, 72, -20.0);           // REVERB: PRE DELAY
+        drag (win, panel, 255, 80, -20.0);           // REVERB: PRE DELAY
         check (std::fabs (e->getParameter (e, kPreDly) - (p0 + 0.1f)) < 0.01f, "the drawer's PRE DELAY knob turns it");
         const float d0 = e->getParameter (e, kDlyTime);
-        drag (win, panel, 441, 160, -20.0);          // DELAY: DELAY TIME
+        drag (win, panel, 441, 172, -20.0);          // DELAY: DELAY TIME
         check (std::fabs (e->getParameter (e, kDlyTime) - (d0 + 0.1f)) < 0.01f, "the drawer's DELAY TIME knob turns it");
         const float lv = e->getParameter (e, kInput);
         drag (win, panel, IN_KNOB, -20.0);
@@ -385,7 +385,7 @@ int main (int argc, char** argv)
         pump (0.1);
         renderPNG (panel, dir + "/panel_drawer_room_simulate.png");
         const float p1 = e->getParameter (e, kPreDly);
-        drag (win, panel, 255, 72, -20.0);
+        drag (win, panel, 255, 80, -20.0);
         check (e->getParameter (e, kPreDly) == p1, "Room Simulate locks the drawer's reverb knobs too");
         e->setParameter (e, kRoomSim, 0.0f);
         click (win, panel, DRAWER);

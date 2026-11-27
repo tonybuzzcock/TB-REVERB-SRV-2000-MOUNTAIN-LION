@@ -104,7 +104,7 @@ const DrawerTitle kDrawerTitles[] = {
     { "EQ  (NON LINEAR / DELAY)   HI", 3, 0 }, { "MID", 3, 3.5 }, { "LOW", 3, 7 },
 };
 const int kNumDrawerTitles = (int) (sizeof (kDrawerTitles) / sizeof (kDrawerTitles[0]));
-const CGFloat kDrawerX0 = 70.0, kDrawerCell = 62.0, kDrawerRow0 = 72.0, kDrawerDy = 88.0;
+const CGFloat kDrawerX0 = 70.0, kDrawerCell = 62.0, kDrawerRow0 = 80.0, kDrawerDy = 92.0;
 
 // Level LEDs (Volume Board D701-D707): +6 red, +3 yellow, the rest green
 const double kMeterDb[7] = { 6.0, 3.0, 0.0, -3.0, -10.0, -20.0, -30.0 };
@@ -121,7 +121,7 @@ NSColor* ink()      { return rgb (220, 220, 216); }
 NSColor* dimInk()   { return rgb (130, 130, 126); }
 NSColor* vfdOn()    { return rgb (96, 255, 214); }       // blue-green fluorescent
 NSColor* vfdDim()   { return rgb (40, 120, 104); }
-NSColor* vfdOff()   { return rgb (14, 36, 36); }
+NSColor* vfdOff()   { return rgb (10, 27, 28); }
 NSColor* lampGreen(){ return rgb (90, 255, 110); }
 NSColor* lampRed()  { return rgb (255, 50, 36); }
 
@@ -459,7 +459,7 @@ Cells toCells (const char* s, int n)
     {
         // the destination flashes
         if ((blink / 4) % 2 == 0) { std::snprintf (b, sizeof (b), "%d", writeDest); text[0] = b; }
-        text[1] = "WRI"; text[2] = "TE"; leg[1] = "WRITE TO";
+        text[1] = "WRI"; text[2] = "TE "; leg[1] = "WRITE TO";
         return;
     }
     std::snprintf (b, sizeof (b), "%d", [self memoryNum]);
@@ -670,7 +670,6 @@ Cells toCells (const char* s, int n)
         const NSPoint r = polar (kBalKnob.x, kBalKnob.y, kBalR + 18.0, valueAngle (1.0));
         drawText ("DIR", boldFont (8.5), ink(), d.x - 2.0, d.y + 6.0);
         drawText ("REV", boldFont (8.5), ink(), r.x + 2.0, r.y + 6.0);
-        drawText ("DIRECT \xc2\xb7 REVERB", boldFont (7.5), dimInk(), kBalKnob.x, kBalKnob.y + kBalR + 22.0);
     }
 
     // Level meter window
@@ -1007,7 +1006,7 @@ Cells toCells (const char* s, int n)
     {
         const DrawerTitle& t = kDrawerTitles[k];
         const CGFloat x = kEarW + kDrawerX0 + t.col * kDrawerCell - kDrawerCell * 0.5 + 4.0;
-        const CGFloat y = kDrawerRow0 + t.row * kDrawerDy - 50.0 + off;
+        const CGFloat y = kDrawerRow0 + t.row * kDrawerDy - 47.0 + off;
         drawTextLeft (t.text, boldFont (10.0), rgb (80, 220, 188), x, y, 1.2);
     }
     for (int k = 0; k < kNumDrawerItems; ++k) [self drawSmallKnob: kDrawerItems[k].param at: [self itemCentre: k]];
