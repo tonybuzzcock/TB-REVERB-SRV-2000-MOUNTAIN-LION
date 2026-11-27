@@ -187,7 +187,7 @@ int main (int argc, char** argv)
         check (all, "INPUT and BALANCE each turn on their own, with begin / automate / end");
         mouse (win, panel, NSLeftMouseDown, NSMakePoint (BAL_KNOB), 2);
         mouse (win, panel, NSLeftMouseUp, NSMakePoint (BAL_KNOB), 2);
-        check (e->getParameter (e, kBalance) == 0.5f, "double-click resets a knob");
+        check (e->getParameter (e, kBalance) == defaultNorm (kBalance), "double-click resets a knob (BALANCE to fully REV)");
         e->setParameter (e, kInput, defaultNorm (kInput));
     }
 
