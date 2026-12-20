@@ -518,7 +518,8 @@ void Srv2000::process (const float* inL, const float* inR, float* outL, float* o
         const double drive = gi * head, makeup = 1.0 / drive;
         const double l = inL[n], r = inR[n];
         const double m = 0.5 * (l + r);
-        const double st = stS.tick (stT);
+        double st = stS.tick (stT);
+        if (std::fabs (st - stT) < 1e-6) { st = stT; stS.snap (stT); }    // land exactly: MONO is exactly mono
 
         // MONO: the sum into one unit; STEREO: left into this unit, right into the twin
         const double xl = (m + st * (l - m)) * drive, xr = r * drive;
