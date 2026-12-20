@@ -6,14 +6,18 @@
 //
 // Signal path (Service Notes p.5-8, block diagram p.11):
 //
-//   INPUT (attenuator) -+-> direct ----------------------------------- x BALANCE (dir) --+
-//                       |                                                                 +-> OUT L / R
-//                       +-> input -> LPF1 (10.25 kHz) -> pre-emphasis -> 16-bit A/D       |
+//   in -+-> direct (unity) ------------------------------------------- x BALANCE (dir) --+
+//       |                                                                                  +-> OUT L / R
+//       +-> x INPUT -> LPF1 (10.25 kHz) -> pre-emphasis -> 16-bit A/D                     |
 //                             @ 24.88 kHz (40.2 us): 3-band EQ -> reverb / non-linear /   |
 //                             delay -> CH A, CH B -> x OUTPUT LEVEL -> 16-bit D/A ->      |
 //                             S/H (de-emphasis) -> LPF2 / LPF3 (10.25 kHz) ---- x BALANCE (rev)
 //
-// The direct sound is never digitised.
+// The direct sound is never digitised, and in the plugin it always passes at unity.
+// INPUT sets how hard the reverb's converters are driven and the reverb is brought back
+// by the same amount after them, so it changes the converters' headroom (and grit), not
+// the reverb's level. A DAW peak at 0 dBFS with INPUT at 0 dB lights the +6 LED, 8 dB
+// below the converters' clip point.
 //
 // MONO / STEREO (a plugin switch):
 //  - MONO ("true mono"): one unit, as the hardware: left + right summed into its single
@@ -55,7 +59,7 @@ public:
     static int latencySamples() { return 0; }
     static double internalRate() { return 1.0 / 40.2e-6; }     // 24 876 Hz (timing chart, p.6)
 
-    // The level LEDs: the higher of the attenuated input and the reverb output, in dB
+    // The level LEDs: the higher of the converter input and the reverb output, in dB
     // relative to the unit's nominal level (0 dB LED), as the unit (User Manual p.11)
     float meterDb() const;
 

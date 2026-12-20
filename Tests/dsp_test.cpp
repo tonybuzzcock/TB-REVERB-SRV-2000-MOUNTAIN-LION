@@ -475,22 +475,52 @@ int main (int argc, char** argv)
         Srv2000::balanceGains (10.0, d, rv);
         check (d == 0.0 && rv == 1.0, "BALANCE fully REV: no direct (send / return)");
         Rig rig (fs, 1);
-        rig.set (kBalance, 0.0); rig.set (kInput, 0.0);
+        rig.set (kBalance, 0.0); rig.set (kInput, -12.0);
         Buf in = noise (fs, 1.0, 1.0, 0.3), l, r;
         rig.run (in, l, r);
         double md = 0; for (size_t i = (size_t) (0.2 * fs); i < in.size(); ++i) md = fmaxd (md, std::fabs (l[i] - in[i]));
-        check (md < 1e-5, "INPUT 0 dB, BALANCE DIR: the direct sound at unity, untouched");
-        rig.set (kInput, -12.0);
-        rig.run (in, l, r);
-        check (std::fabs (rms (l, fs, 0.3, 1.0) / rms (in, fs, 0.3, 1.0) - 0.251) < 0.01, "INPUT -12 dB");
-        // Level LEDs: a full-scale sine reads the unit's +14 dB
+        check (md < 1e-5, "BALANCE DIR: the direct sound at unity, untouched, whatever INPUT is set to");
+
+        // INPUT drives the converters but leaves the reverb's level alone
+        double lev[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            Rig w (fs, 3);
+            w.set (kInput, k ? -12.0 : 0.0);
+            Buf q = noise (fs, 3.0, 1.0, 0.05), ql, qr;
+            w.run (q, ql, qr);
+            lev[k] = rms (ql, fs, 1.1, 2.5);
+        }
+        std::printf ("  reverb level: INPUT 0 dB %.1f dB, INPUT -12 dB %.1f dB\n", db (lev[0]), db (lev[1]));
+        check (std::fabs (db (lev[0]) - db (lev[1])) < 0.5, "INPUT doesn't change the reverb's level (it's brought back after the converters)");
+
+        // Hot material at INPUT 0: a drum loop peaking at 0 dBFS doesn't clip the converters
+        {
+            Rig d (fs, 3);
+            Buf loop = drumLoop (fs, 4.0), dl, dr;
+            double pk = 0; for (size_t i = 0; i < loop.size(); ++i) pk = fmaxd (pk, std::fabs (loop[i]));
+            for (size_t i = 0; i < loop.size(); ++i) loop[i] = (float) (loop[i] / pk);
+            double maxMeter = -120.0;
+            d.u->reset(); d.pending = false;
+            dl.assign (loop.size(), 0.0f); dr.assign (loop.size(), 0.0f);
+            for (size_t p = 0; p < loop.size(); p += 256)
+            {
+                const int n = (int) std::min ((size_t) 256, loop.size() - p);
+                d.u->process (&loop[p], &loop[p], &dl[p], &dr[p], n);
+                maxMeter = fmaxd (maxMeter, d.u->meterDb());
+            }
+            std::printf ("  drums peaking at 0 dBFS, INPUT 0 dB: LEDs reach %+.1f dB\n", maxMeter);
+            check (maxMeter > 3.0 && maxMeter < 12.0, "a 0 dBFS drum loop lights the top LEDs but stays under the clip point (+14)");
+        }
+
+        // Level LEDs: a full-scale sine reads +6
         Rig m (fs, 1);
-        m.set (kBalance, 0.0);
+        m.set (kBalance, 0.0); m.set (kRevOut, 0.0);          // the input alone
         Buf s ((size_t) fs);
         for (size_t i = 0; i < s.size(); ++i) s[i] = (float) std::sin (2 * kPi * 440.0 * i / fs);
         m.run (s, l, r);
         std::printf ("  meter with a full-scale sine: %+.1f dB\n", m.u->meterDb());
-        check (std::fabs (m.u->meterDb() - 14.0) < 0.5, "LEVEL LEDs: 0 dBFS = +14 dB over nominal, so +6 lights 8 dB under full scale");
+        check (std::fabs (m.u->meterDb() - 6.0) < 0.5, "LEVEL LEDs: 0 dBFS lights +6, 8 dB under the converters' clip point");
     }
 
     std::printf ("\nMONO / STEREO\n");

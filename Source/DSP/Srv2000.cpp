@@ -18,8 +18,12 @@ namespace
     const double kDroopHz    = 7000.0;      // the D/A's sample-and-hold droop, about -2.4 dB at 10 kHz
     const double kDroopDb    = -3.2;
     const double kOutHpHz    = 20.0;        // coupling capacitors (response from 30 Hz, p.1)
-    const double kNominalDb  = 14.0;
-    const double kStereoCross = 0.6;      // STEREO: each input's reverb on the far side (CH B), relative        // full scale = nominal + 14 dB (-6 dBm max in at -20 dBm, p.10)
+    const double kNominalDb  = 14.0;        // full scale = nominal + 14 dB (-6 dBm max in at -20 dBm, p.10)
+    // How the plugin's level meets the unit's: a DAW peak at 0 dBFS reaches the unit's
+    // +6 LED, so the converters clip 8 dB above the DAW's full scale (as a real unit set
+    // up with its input knob for a hot console)
+    const double kHeadroomDb = 8.0;
+    const double kStereoCross = 0.6;      // STEREO: each input's reverb on the far side (CH B), relative
 
     // --- Reverb (behavioural; User Manual p.13-24) -----------------------------------
     const double kRoomBase   = 0.55;        // FDN mean delay = side / 343 m/s x this
@@ -504,29 +508,35 @@ void Srv2000::process (const float* inL, const float* inR, float* outL, float* o
     // STEREO: each input's reverb mostly on its own side, some on the other
     const double cross = mode == kModeDelay ? 0.0 : kStereoCross;
     const double norm = 1.0 / std::sqrt (1.0 + cross * cross);
+    const double head = std::pow (10.0, -kHeadroomDb / 20.0);
     for (int n = 0; n < numSamples; ++n)
     {
+        // INPUT drives only the reverb's converters; their output is brought back by the
+        // same amount, so INPUT changes how hard the A/D is hit, not the reverb's level,
+        // and the direct sound always passes at unity
         const double gi = gIn.tick (inT);
-        const double l = inL[n] * gi, r = inR[n] * gi;
+        const double drive = gi * head, makeup = 1.0 / drive;
+        const double l = inL[n], r = inR[n];
         const double m = 0.5 * (l + r);
         const double st = stS.tick (stT);
 
         // MONO: the sum into one unit; STEREO: left into this unit, right into the twin
-        const double xl = m + st * (l - m);
+        const double xl = (m + st * (l - m)) * drive, xr = r * drive;
         double aL, bL, aR = 0.0, bR = 0.0;
         wetSample (xl, aL, bL);
-        if (twin) twin->wetSample (r, aR, bR);
+        if (twin) twin->wetSample (xr, aR, bR);
         const double sl = (aL + cross * aR) * norm, sr = (bR + cross * bL) * norm;
         const double wl = aL + st * (sl - aL), wr = aL + st * (sr - aL);
         const double dl = m + st * (l - m), dr = m + st * (r - m);
 
         const double gd = gDir.tick (dirT), gr = gRev.tick (revT);
-        outL[n] = (float) (dl * gd + wl * gr);
-        outR[n] = (float) (dr * gd + wr * gr);
+        outL[n] = (float) (dl * gd + wl * makeup * gr);
+        outR[n] = (float) (dr * gd + wr * makeup * gr);
 
-        // Level LEDs: the higher of the attenuated input and the reverb output
-        double pk = std::fabs (l) > std::fabs (r) ? std::fabs (l) : std::fabs (r);
-        if (st < 0.5) pk = std::fabs (m);
+        // Level LEDs, on the unit's own scale: the higher of what goes into the A/D and
+        // the reverb output
+        double pk = std::fabs (xl);
+        if (st >= 0.5 && std::fabs (xr) > pk) pk = std::fabs (xr);
         if (std::fabs (wl) > pk) pk = std::fabs (wl);
         if (std::fabs (wr) > pk) pk = std::fabs (wr);
         peak = pk > peak ? pk : peak * peakRel;

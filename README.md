@@ -21,9 +21,9 @@ TB electronic logo is where the maker's badge was.
 
 | Control | What it does |
 |---|---|
-| INPUT | -24 to +12 dB, unity at 0 dB (both the direct sound and the reverb, as the unit) |
+| INPUT | -24 to +12 dB: how hard the reverb's converters are driven. The reverb is brought back by the same amount after them, so INPUT changes their headroom (and grit when pushed), not the reverb's level; the direct sound always passes at unity. 0 dB suits material peaking up to 0 dBFS |
 | BALANCE | direct / reverb (a rear-panel knob on the unit): centre = both full, fully DIR = no reverb, fully REV = reverb only. Powers on fully REV (the mix on full) |
-| LEVEL LEDs | +6 (red), +3 (yellow), 0, -3, -10, -20, -30: the higher of the input and the reverb output. 0 dBFS reads +14, so +6 lights 8 dB under full scale |
+| LEVEL LEDs | +6 (red), +3 (yellow), 0, -3, -10, -20, -30: the higher of the converters' input and the reverb output. With INPUT at 0 dB a 0 dBFS peak lights +6, and the converters clip 8 dB above that (+14), as a real unit set up for a hot console |
 | Display | six windows with their legends; the lamps show REVERB / NON LNR / DELAY, EQ and FURTHER (flashing while those displays are up). A dot at the lower right of window 1 means the settings differ from the stored memory. Opening the panel shows "** SRV 2000 **" for a moment |
 | REVERB / NON LNR / DELAY | the mode. DELAY is the unit's hidden test program (Service Notes p.9) made a third mode |
 | EQUALIZER | the EQ display: Shift 2 picks HI / MID / LOW, then 3 = Q, 4 = frequency, 5 = boost / cut |
@@ -68,8 +68,8 @@ the plugin back exactly as it was left.
 ## The model
 
 ```
-INPUT -+-> direct (never digitised) --------------------------------------- x BALANCE --+
-       +-> input -> LPF1 10.25 kHz -> pre-emphasis -> 16-bit A/D at 24.88 kHz              +-> A / B
+in -+-> direct (never digitised, unity) ----------------------------------- x BALANCE --+
+    +-> x INPUT -> LPF1 10.25 kHz -> pre-emphasis -> 16-bit A/D at 24.88 kHz              +-> A / B
               -> 3-band EQ -> reverb | non-linear | delay -> CH A, CH B -> x OUTPUT
               -> 16-bit D/A -> S/H -> de-emphasis -> LPF2 / LPF3 10.25 kHz ------- x BALANCE
 ```
@@ -114,6 +114,8 @@ The reverb (from the manual's descriptions):
 - Early reflections: spread over 1.4 ms (rooms) or 2.0 ms (halls) per metre of the cube,
   8 ms for plates; the attack is AT x 10% (+5%) of that window at a level of 0.1 + 0.9 x
   A / 9; low-passed at 2.5 kHz + 7.5 kHz x HF DAMP.
+- How the DAW's level meets the unit's: 0 dBFS = the +6 LED, 8 dB under the converters'
+  clip point.
 - Levels: the later reverb's level falls by half as many dB as a fixed input would rise
   for reverb times over 2 s; plate B +2.6 dB; plates +3 dB above 3.5 kHz.
 - Non-linear: 128 taps per side over the gate, after three short diffusers.
